@@ -128,7 +128,11 @@ if(VCPKG_TARGET_IS_WINDOWS AND NOT VCPKG_TARGET_IS_MINGW)
     endif()
 
 else()
-
+    set(ENV{PATH} "/opt/rh/devtoolset-11/root/usr/bin:$ENV{PATH}")
+    set(ENV{CFLAGS} "$ENV{CFLAGS} -pthread")
+    set(ENV{CXXFLAGS} "$ENV{CXXFLAGS} -pthread")
+    set(ENV{LDFLAGS} "$ENV{LDFLAGS} -lpthread")
+    
     set(OPTIONS "--disable-examples --disable-tools --disable-docs --disable-unit-tests --enable-pic")
 
     set(OPTIONS_DEBUG "--enable-debug-libs --enable-debug --prefix=${CURRENT_PACKAGES_DIR}/debug")
@@ -175,7 +179,7 @@ else()
         set(ENV{CC} ${VCPKG_DETECTED_CMAKE_C_COMPILER})
         set(ENV{CXX} ${VCPKG_DETECTED_CMAKE_CXX_COMPILER})
         set(ENV{AR} ${VCPKG_DETECTED_CMAKE_AR})
-        set(ENV{LD} ${VCPKG_DETECTED_CMAKE_CXX_COMPILER})
+        set(ENV{LD} ${VCPKG_DETECTED_CMAKE_LINKER})
         set(ENV{RANLIB} ${VCPKG_DETECTED_CMAKE_RANLIB})
         set(ENV{STRIP} ${VCPKG_DETECTED_CMAKE_STRIP})
     endif()
