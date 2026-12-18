@@ -3,9 +3,18 @@ vcpkg_from_gitlab(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO gstreamer/gstreamer
     REF "${VERSION}"
-    SHA512 2870d76fffd68bb5c702766a5dd3aa95f864c56a1d19444a3ad0a0e38fa1c66b25d61d5eb31046a3c53b875499ce7b784277cc9bf0bcbf698f35df0fb6a7b3f1
+    SHA512 5589c7aefa596a46245710bc29b72182c306be5d992466ed65c923166349860245af5f113c4568843b167a3dde2eb2a35ff1ac8e379726157be31a50c960b12f
     HEAD_REF main
     PATCHES
+        fix-mxl-live-recording-playback.patch
+        fix-mxl-bad-file-seek.patch
+        fix-mxl-matroska-meta.patch
+        fix-mxl-matroska-tags.patch
+        fix-mxl-cuda-ctx-flags.patch
+        fix-mxl-compositor-seeking.patch
+        fix-mxl-gst-play-seek.patch
+        fix-mxl-v1-tags.patch
+        fix-mxl-baseparse-vfr.patch
         fix-clang-cl.patch
         fix-bz2-windows-debug-dependency.patch
         fix-multiple-def.patch
@@ -38,6 +47,14 @@ if(VCPKG_TARGET_IS_OSX)
     if(NOT (BISON_MAJOR GREATER_EQUAL 2 AND BISON_MINOR GREATER_EQUAL 4))
         message(WARNING "'bison' upgrade is required. Please check the https://stackoverflow.com/a/35161881")
     endif()
+endif()
+
+# XSO features
+
+if(VCPKG_TARGET_IS_LINUX)
+    set(PLUGIN_GOOD_PULSE enabled)
+else()
+    set(PLUGIN_GOOD_PULSE auto)
 endif()
 
 # General features
@@ -105,6 +122,8 @@ vcpkg_check_features(OUT_FEATURE_OPTIONS FEATURE_OPTIONS
         soundtouch      gst-plugins-bad:soundtouch
         srt             gst-plugins-bad:srt
         srtp            gst-plugins-bad:srtp
+        svt-av1         gst-plugins-bad:svtav1
+        va              gst-plugins-bad:va
         vulkan          gst-plugins-bad:vulkan
         wayland         gst-plugins-bad:wayland
         webp            gst-plugins-bad:webp
@@ -132,9 +151,11 @@ elseif(VCPKG_TARGET_IS_WINDOWS)
     set(PLUGIN_BASE_WINDOW_SYSTEM win32)
     set(PLUGIN_BASE_GL_PLATFORM wgl)
 else()
-    set(PLUGIN_BASE_GL_API opengl)
+    # set(PLUGIN_BASE_GL_API opengl)
+    set(PLUGIN_BASE_GL_API gles2)
     set(PLUGIN_BASE_WINDOW_SYSTEM auto)
-    set(PLUGIN_BASE_GL_PLATFORM auto)
+    # set(PLUGIN_BASE_GL_PLATFORM auto)
+    set(PLUGIN_BASE_GL_PLATFORM egl)
 endif()
 
 #
@@ -161,7 +182,6 @@ vcpkg_configure_meson(
         -Ddevtools=disabled
         -Drtsp_server=disabled
         -Drs=disabled
-        -Dvaapi=disabled
         -Dgst-examples=disabled
         # Bindings
         -Dpython=disabled
@@ -183,7 +203,7 @@ vcpkg_configure_meson(
         -Dgtk_doc=disabled
 
         # gstreamer
-        -Dgstreamer:check=disabled
+        -Dgstreamer:check=enabled # Enable to provide the unit testing helper library for GStreamer modules
         -Dgstreamer:libunwind=disabled
         -Dgstreamer:libdw=disabled
         -Dgstreamer:dbghelp=disabled
@@ -212,7 +232,7 @@ vcpkg_configure_meson(
         -Dgst-plugins-good:oss4=disabled
         -Dgst-plugins-good:osxaudio=auto
         -Dgst-plugins-good:osxvideo=auto
-        -Dgst-plugins-good:pulse=disabled # Port pulseaudio depends on gstreamer
+        -Dgst-plugins-good:pulse=${PLUGIN_GOOD_PULSE} # Port pulseaudio depends on gstreamer
         -Dgst-plugins-good:qt5=disabled
         -Dgst-plugins-good:shout2=disabled
         #-Dgst-plugins-good:soup=disabled
@@ -243,7 +263,6 @@ vcpkg_configure_meson(
         -Dgst-plugins-bad:faac=disabled
         -Dgst-plugins-bad:fbdev=auto
         -Dgst-plugins-bad:flite=disabled
-        -Dgst-plugins-bad:gl=auto
         -Dgst-plugins-bad:gme=disabled
         -Dgst-plugins-bad:gs=disabled # Error during plugin configuration (abseil pkg-config file missing)
         -Dgst-plugins-bad:gsm=disabled
@@ -274,13 +293,14 @@ vcpkg_configure_meson(
         -Dgst-plugins-bad:sctp=auto
         -Dgst-plugins-bad:shm=disabled
         -Dgst-plugins-bad:spandsp=disabled
+        # -Dgst-plugins-bad:svtav1=enabled
         -Dgst-plugins-bad:svthevcenc=disabled
         -Dgst-plugins-bad:teletext=disabled
         -Dgst-plugins-bad:tinyalsa=disabled
         -Dgst-plugins-bad:transcode=disabled
         -Dgst-plugins-bad:ttml=disabled
         -Dgst-plugins-bad:uvch264=disabled
-        -Dgst-plugins-bad:va=disabled
+        -Dgst-plugins-bad:va=enabled
         -Dgst-plugins-bad:voaacenc=disabled
         -Dgst-plugins-bad:voamrwbenc=disabled
         -Dgst-plugins-bad:wasapi=auto
@@ -296,10 +316,12 @@ vcpkg_configure_meson(
         -Dgst-plugins-bad:isac=disabled
     OPTIONS_RELEASE
         -Dglib_debug=disabled
-        -Dglib_assert=false
-        -Dglib_checks=false
-        -Dgstreamer:gst_debug=false
-        -Dgstreamer:extra-checks=disabled
+        # Glib asserts are not disabled in ArchLinux build: https://gitlab.archlinux.org/archlinux/packaging/packages/gstreamer/-/blob/f7119550d0f1355d6df96112082d79dcb5299df5/PKGBUILD
+        # -Dglib-asserts=disabled
+        # Disabling the glib checks leads to a problem with the MXL player where the streams are not synchronized when starting playback.
+        # -Dglib-checks=disabled
+        # GStreamer extra checks are not disabled in ArchLinux build: https://gitlab.archlinux.org/archlinux/packaging/packages/gstreamer/-/blob/f7119550d0f1355d6df96112082d79dcb5299df5/PKGBUILD
+        # -Dgstreamer:extra-checks=disabled
     ADDITIONAL_BINARIES
         flex='${FLEX}'
         bison='${BISON}'
