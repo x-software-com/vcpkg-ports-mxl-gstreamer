@@ -5,15 +5,18 @@ vcpkg_from_gitlab(
     REF "${VERSION}"
     SHA512 d6221e985081f0f33fc613ff1c5b3a55cb854f5edb43787c22bfb8aed4ea7af5f4fbfe0ff0a294c2cb17573256557d8756708731c9fd1d667417cbade6103fd3
     HEAD_REF master
+    PATCHES
+        fix-plugin_dependencies.patch
 )
 
 vcpkg_configure_meson(
     SOURCE_PATH "${SOURCE_PATH}"
     OPTIONS
         -Dalsa=disabled
-        -Daudioconvert=enabled
+        -Daudioconvert=disabled
         -Daudiomixer=disabled
         -Daudiotestsrc=disabled
+        -Davb=disabled
         -Davahi=disabled
         -Dbluez5-backend-hfp-native=disabled
         -Dbluez5-backend-hsp-native=disabled
@@ -31,8 +34,8 @@ vcpkg_configure_meson(
         -Devl=disabled
         -Dexamples=disabled
         -Dffmpeg=disabled
-        -Dgstreamer-device-provider=disabled
-        -Dgstreamer=disabled
+        -Dgstreamer-device-provider=enabled
+        -Dgstreamer=enabled
         -Dinstalled_tests=disabled
         -Djack-devel=false
         -Djack=disabled
@@ -52,8 +55,8 @@ vcpkg_configure_meson(
         -Droc=disabled
         -Dsdl2=disabled
         -Dsndfile=disabled
-        -Dspa-plugins=enabled # This one must be enabled or the resulting build won't be able to connect to pipewire daemon
-        -Dsupport=enabled # This one must be enabled or the resulting build won't be able to connect to pipewire daemon
+        -Dspa-plugins=disabled # This one must be enabled or the resulting build won't be able to connect to pipewire daemon
+        -Dsupport=disabled # This one must be enabled or the resulting build won't be able to connect to pipewire daemon
         -Dsystemd-system-service=disabled
         -Dsystemd-system-unit-dir=disabled
         -Dsystemd-user-service=disabled
@@ -92,3 +95,24 @@ foreach(file ${config_files})
 endforeach()
 vcpkg_replace_string("${CURRENT_PACKAGES_DIR}/share/pipewire/pipewire.conf" "${CURRENT_PACKAGES_DIR}/bin" "")
 vcpkg_replace_string("${CURRENT_PACKAGES_DIR}/share/pipewire/minimal.conf" "${CURRENT_PACKAGES_DIR}/bin" "")
+
+
+if(VCPKG_LIBRARY_LINKAGE STREQUAL "dynamic")
+    # Move plugins to the gstreamer directory instead of the ${PORT} directory.
+    # So the plugins can be found and linxdeploy can find them during AppImage creation.
+    # set(PLUGIN_DIR "${PORT}")
+    set(PLUGIN_DIR "gstreamer")
+    # move plugins to ${prefix}/plugins/${PLUGIN_DIR} instead of ${prefix}/lib/gstreamer-1.0
+    if(NOT VCPKG_BUILD_TYPE)
+        file(GLOB DBG_BINS "${CURRENT_PACKAGES_DIR}/debug/lib/gstreamer-1.0/${CMAKE_SHARED_LIBRARY_PREFIX}*${CMAKE_SHARED_LIBRARY_SUFFIX}"
+                           "${CURRENT_PACKAGES_DIR}/debug/lib/gstreamer-1.0/*.pdb"
+        )
+        file(COPY ${DBG_BINS} DESTINATION "${CURRENT_PACKAGES_DIR}/debug/plugins/${PLUGIN_DIR}")
+    endif()
+    file(GLOB REL_BINS "${CURRENT_PACKAGES_DIR}/lib/gstreamer-1.0/${CMAKE_SHARED_LIBRARY_PREFIX}*${CMAKE_SHARED_LIBRARY_SUFFIX}"
+                       "${CURRENT_PACKAGES_DIR}/lib/gstreamer-1.0/*.pdb"
+    )
+    file(COPY ${REL_BINS} DESTINATION "${CURRENT_PACKAGES_DIR}/plugins/${PLUGIN_DIR}")
+    file(REMOVE ${DBG_BINS} ${REL_BINS})
+    file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/lib/gstreamer-1.0" "${CURRENT_PACKAGES_DIR}/lib/gstreamer-1.0")
+endif()
