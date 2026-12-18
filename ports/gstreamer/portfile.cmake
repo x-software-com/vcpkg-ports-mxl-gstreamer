@@ -3,7 +3,7 @@ vcpkg_from_gitlab(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO gstreamer/gstreamer
     REF "${VERSION}"
-    SHA512 5589c7aefa596a46245710bc29b72182c306be5d992466ed65c923166349860245af5f113c4568843b167a3dde2eb2a35ff1ac8e379726157be31a50c960b12f
+    SHA512 58c666b3e298a7836dc13f87665d841dc11397d7e86cec53fcb36375041c4f7bec1eafb91190627c9cdc6a29495dbe8bbb5789ab15889e671aa03f4c004b6927
     HEAD_REF main
     PATCHES
         fix-mxl-live-recording-playback.patch
@@ -20,7 +20,12 @@ vcpkg_from_gitlab(
         fix-multiple-def.patch
         x264-api-imports.diff
         duplicate-unused.diff
+        11894.diff  # https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/11894
+        no-moltenvk-download.diff
 )
+
+# subprojects that do their own downloads
+file(REMOVE_RECURSE "${SOURCE_PATH}/subprojects/moltenvk")
 
 vcpkg_find_acquire_program(FLEX)
 vcpkg_find_acquire_program(BISON)
@@ -156,6 +161,11 @@ else()
     set(PLUGIN_BASE_WINDOW_SYSTEM auto)
     # set(PLUGIN_BASE_GL_PLATFORM auto)
     set(PLUGIN_BASE_GL_PLATFORM egl)
+endif()
+
+# Darwin platforms require MoltenVK for Vulkan support
+if(VCPKG_TARGET_IS_APPLE AND "vulkan" IN_LIST FEATURES)
+    message(WARNING "You will need to install MoltenVK dependencies to use feature vulkan\n")
 endif()
 
 #
